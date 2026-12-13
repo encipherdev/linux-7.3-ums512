@@ -907,15 +907,26 @@ static void sc27xx_fgu_capacity_calibration(struct sc27xx_fgu_data *data,
 		return;
 	}
 
+	if (chg_sts == POWER_SUPPLY_STATUS_FULL) {
+		if (cap != 100)
+			sc27xx_fgu_adjust_cap(data, 100);
+		return;
+	}
+
 	/*
-	 * If we are in charging mode, then we do not need to calibrate the
-	 * lower capacity. Only adjust it if it is outside the valid range.
+	 * If we are in charging mode, clamp out-of-range values and recalibrate
+	 * if the coulomb counter drifted more than 15% from compensated OCV.
 	 */
 	if (chg_sts == POWER_SUPPLY_STATUS_CHARGING) {
+		int ocv_cap = power_supply_ocv2cap_simple(data->cap_table,
+							  data->table_len, ocv);
+
 		if (cap > 100)
 			sc27xx_fgu_adjust_cap(data, 100);
 		else if (cap < 0)
 			sc27xx_fgu_adjust_cap(data, 0);
+		else if (abs(cap - ocv_cap) > 15)
+			sc27xx_fgu_adjust_cap(data, ocv_cap);
 		return;
 	}
 
